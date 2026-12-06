@@ -39,6 +39,7 @@
 #include "sl_se_manager_util.h" // include for SE manager API
 #include "btl_interface.h"
 #include "em_cmu.h"
+#include "em_timer.h"
 #include "em_msc.h"
 
 #if defined(SL_CATALOG_KERNEL_PRESENT)
@@ -74,6 +75,14 @@ extern RAIL_Handle_t emPhyRailHandle;
 const uint32_t customer_version = CUSTOMER_VERSION;
 
 #define DEFAULT_802154_CH 11 //default channel 11
+
+#define ANTDIV_PORT gpioPortD
+#define ANTDIV_PIN 2
+#define ANTDIV_FREQ 27778 //antdiv frequency (36us period) for PWM
+
+void antdiv_pwm_config(void);
+void antdiv_restore(void);
+void antdiv_gpio_config(void);
 
 // Context for SE command(s)
 sl_se_command_context_t cmd_ctx;
@@ -251,6 +260,48 @@ static void process_command(uint8_t *commandData, uint16_t size){
       tx_ptr = MALLOC(sizeof(sl_app_properties.app.version));
       memcpy(tx_ptr, &sl_app_properties.app.version, sizeof(sl_app_properties.app.version));
       transmit_len = sizeof(sl_app_properties.app.version);
+      break;
+
+    case CPC_COMMAND_ANTDIV_CTRL_HIGH:
+      debug_print("Cmd received: CPC_COMMAND_ANTDIV_CTRL_HIGH\r\n");
+      // Drive constant high from antdiv pin
+      antdiv_gpio_config();
+      GPIO_PinModeSet(ANTDIV_PORT, ANTDIV_PIN, gpioModePushPull, 1);
+      // return default status (SL_STATUS_OK)
+      tx_ptr = MALLOC(sizeof(uint16_t));
+      memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
+      transmit_len = sizeof(uint16_t);
+      break;
+
+    case CPC_COMMAND_ANTDIV_CTRL_LOW:
+      debug_print("Cmd received: CPC_COMMAND_ANTDIV_CTRL_LOW\r\n");
+      // Drive constant low from antdiv pin
+      antdiv_gpio_config();
+      GPIO_PinModeSet(ANTDIV_PORT, ANTDIV_PIN, gpioModePushPull, 0);
+      // return default status (SL_STATUS_OK)
+      tx_ptr = MALLOC(sizeof(uint16_t));
+      memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
+      transmit_len = sizeof(uint16_t);
+      break;
+
+    case CPC_COMMAND_ANTDIV_CTRL_PWM:
+      debug_print("Cmd received: CPC_COMMAND_ANTDIV_CTRL_PWM\r\n");
+      // Drive PWM signal from antdiv pin using TIMER0
+      antdiv_pwm_config();
+      // return default status (SL_STATUS_OK)
+      tx_ptr = MALLOC(sizeof(uint16_t));
+      memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
+      transmit_len = sizeof(uint16_t);
+      break;
+
+    case CPC_COMMAND_ANTDIV_CTRL_DEFAULT:
+      debug_print("Cmd received: CPC_COMMAND_ANTDIV_CTRL_DEFAULT\r\n");
+      // Restore antdiv pin to default (driven by modem subsystem)
+      antdiv_restore();
+      // return default status (SL_STATUS_OK)
+      tx_ptr = MALLOC(sizeof(uint16_t));
+      memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
+      transmit_len = sizeof(uint16_t);
       break;
 
     default:
@@ -449,3 +500,84 @@ void cpc_custom_process_action(){
   cpc_test_endpoint_status();
 
 }
+
+void antdiv_pwm_config(void) {
+
+  // Configure PWM to output on the antdiv pin
+
+  uint32_t timerFreq, topValue;
+
+  CMU_ClockEnable(cmuClock_TIMER0, true);
+
+  TIMER_Init_TypeDef timerInit = TIMER_INIT_DEFAULT;
+  TIMER_InitCC_TypeDef timerCCInit = TIMER_INITCC_DEFAULT;
+
+  // Don't start counter on initialization
+  timerInit.enable = false;
+
+  // Configure capture/compare channel forPWM
+  timerCCInit.mode = timerCCModePWM;
+
+  TIMER_Init(TIMER0, &timerInit);
+
+  // Disconnect antdiv/modem output by clearing routeen
+  GPIO->MODEMROUTE.ROUTEEN = 0UL;
+
+  // Route CC0 output to PD4
+  GPIO->TIMERROUTE[0].ROUTEEN = GPIO_TIMER_ROUTEEN_CC0PEN;
+  GPIO->TIMERROUTE[0].CC0ROUTE = (ANTDIV_PORT << _GPIO_TIMER_CC0ROUTE_PORT_SHIFT)
+  | (ANTDIV_PIN << _GPIO_TIMER_CC0ROUTE_PIN_SHIFT);
+
+  TIMER_InitCC(TIMER0, 0, &timerCCInit);
+
+  /*
+  * Set the TOP register value. Each time the counter overflows TOP
+  * is one half of the signal period.
+  */
+  timerFreq = CMU_ClockFreqGet(cmuClock_TIMER0) / (timerInit.prescale + 1);
+  topValue = timerFreq / ANTDIV_FREQ;
+  TIMER_TopSet (TIMER0, topValue);
+  //50% duty cycle, div by 2 (shift right 1)
+  TIMER_CompareSet(TIMER0, 0, topValue >> 1);
+
+  // Now start the TIMER
+  TIMER_Enable(TIMER0, true);
+}
+
+void antdiv_restore() {
+  // Restore settings so that the antdiv/modem block controls the
+  //   antdiv pin
+
+  // Start the timer clock if not already started to avoid a fault
+  CMU_ClockEnable(cmuClock_TIMER0, true);
+
+  // Make sure the PWM timer isn't running in case we started it
+  TIMER0->EN = TIMER0->EN | ~TIMER_EN_EN;
+
+  // Disconnect timer0/CC0 output by clearing routeen
+  GPIO->TIMERROUTE[0].ROUTEEN = 0UL;
+
+  //Enable routeen for antdiv/modem. Will use existing pin settings
+  // set up by the antdiv component
+  GPIO->MODEMROUTE.ROUTEEN = GPIO_MODEM_ROUTEEN_ANT0PEN;
+
+}
+
+void antdiv_gpio_config() {
+  // Configure antdiv pin to drive from GPIO and not from PWM or modem
+
+  // Start the timer clock if not already started to avoid a fault
+  CMU_ClockEnable(cmuClock_TIMER0, true);
+
+  // Make sure the PWM timer isn't running in case we started it
+  TIMER0->EN = TIMER0->EN | ~TIMER_EN_EN;
+
+  // Disconnect timer0/CC0 output by clearing routeen
+  GPIO->TIMERROUTE[0].ROUTEEN = 0UL;
+
+  //Disconnect antdiv/modem by clearing routeen
+  GPIO->MODEMROUTE.ROUTEEN = 0UL;
+}
+
+
+

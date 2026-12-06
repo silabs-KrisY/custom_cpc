@@ -68,6 +68,7 @@ static struct option long_options[] = {
      {"version", no_argument, 0, 'v'},
      {"btl_version", no_argument, 0, 'l'},
      {"app_properties_version", no_argument, 0, 'm'},
+     {"antdiv_gpio", required_argument, 0, 'z'},
      {0,           0,                 0,  0  }};
 
 #define HELP_MESSAGE \
@@ -96,6 +97,7 @@ static struct option long_options[] = {
 "--version                  Prints the version of the host application.\n"\
 "--btl_version              Gets the bootloader version running on the RCP target.\n"\
 "--app_properties_version   Gets the app version from the Application_Properties_t struct of the RCP application.\n"\
+"--antdiv_gpio              Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.\n"\
 "\n"\
 
 #ifndef DEFAULT_CHANNEL
@@ -190,6 +192,7 @@ int main(int argc, char* argv[]) {
     uint8_t cpc_tx_buf[SL_CPC_READ_MINIMUM_SIZE];
     uint8_t gpio_out_val;
     ssize_t len;
+    uint8_t antdiv_gpio_val;
 
     if (argc < 2)
     {
@@ -263,7 +266,23 @@ int main(int argc, char* argv[]) {
         case 'm':
           custCommand = CPC_COMMAND_GET_APP_PROPERTIES_VERSION;
           break;
-          
+
+        case 'z':
+          antdiv_gpio_val = atoi(optarg);
+          if (antdiv_gpio_val == 0) {
+              custCommand = CPC_COMMAND_ANTDIV_CTRL_LOW;
+          } else if (antdiv_gpio_val == 1) {
+              custCommand = CPC_COMMAND_ANTDIV_CTRL_HIGH;
+          } else if (antdiv_gpio_val == 2) {
+              custCommand = CPC_COMMAND_ANTDIV_CTRL_PWM;
+          } else if (antdiv_gpio_val == 3) {
+              custCommand = CPC_COMMAND_ANTDIV_CTRL_DEFAULT;
+          } else {
+              // error
+              printf("Invalid argument for antdiv command: %d\r\n", antdiv_gpio_val);
+          }
+          break;
+ 
         default:
         break;
       }
@@ -282,6 +301,10 @@ int main(int argc, char* argv[]) {
       case CPC_COMMAND_ERASE_USERDATA_PAGE:
       case CPC_COMMAND_GET_BTL_VERSION:
       case CPC_COMMAND_GET_APP_PROPERTIES_VERSION:
+      case CPC_COMMAND_ANTDIV_CTRL_LOW:
+      case CPC_COMMAND_ANTDIV_CTRL_HIGH:
+      case CPC_COMMAND_ANTDIV_CTRL_PWM:
+      case CPC_COMMAND_ANTDIV_CTRL_DEFAULT:
         /* For these, just send command and print result and exit*/
         debug_print("sending command 0x%x with no argument\r\n", custCommand);
         sendCmd(cpc_tx_buf,1);

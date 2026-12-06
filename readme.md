@@ -25,8 +25,8 @@ This tutorial will explain the steps to run this simple custom commands applicat
 
 ### Software 
 * Simplicity Studio v5
-* GSDK 4.4.0
-* cpc-daemon 4.4.0
+* GSDK 4.4.6
+* cpc-daemon 4.4.6
 
 ### On the Secondary (RCP)
 1. Build and flash a bootloader (in this case: bootloader-uart-xmodem)
@@ -99,6 +99,7 @@ uart_device_file: /dev/ttyACM0
 --version                  Prints the version of the host application.
 --btl_version              Gets the bootloader version running on the RCP target.
 --app_properties_version   Gets the app version from the Application_Properties_t struct of the RCP application.
+--antdiv_gpio              Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.
 ```
 
 ### Notes
