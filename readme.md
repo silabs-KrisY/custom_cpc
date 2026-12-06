@@ -99,7 +99,8 @@ uart_device_file: /dev/ttyACM0
 --version                  Prints the version of the host application.
 --btl_version              Gets the bootloader version running on the RCP target.
 --app_properties_version   Gets the app version from the Application_Properties_t struct of the RCP application.
---antdiv_gpio              Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.
+--antdiv_gpio_set <value>  Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.
+--antdiv_gpio_get          Gets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.
 ```
 
 ### Notes

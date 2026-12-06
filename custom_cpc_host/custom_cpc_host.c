@@ -68,7 +68,8 @@ static struct option long_options[] = {
      {"version", no_argument, 0, 'v'},
      {"btl_version", no_argument, 0, 'l'},
      {"app_properties_version", no_argument, 0, 'm'},
-     {"antdiv_gpio", required_argument, 0, 'z'},
+     {"antdiv_gpio_set", required_argument, 0, 'z'},
+     {"antdiv_gpio_get", no_argument, 0, 'y'},
      {0,           0,                 0,  0  }};
 
 #define HELP_MESSAGE \
@@ -97,7 +98,8 @@ static struct option long_options[] = {
 "--version                  Prints the version of the host application.\n"\
 "--btl_version              Gets the bootloader version running on the RCP target.\n"\
 "--app_properties_version   Gets the app version from the Application_Properties_t struct of the RCP application.\n"\
-"--antdiv_gpio              Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.\n"\
+"--antdiv_gpio_set <value>  Sets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.\n"\
+"--antdiv_gpio_get          Gets the state of the antdiv GPIO. 0 = low, 1 = high, 2 = PWM, 3 = default.\n"\
 "\n"\
 
 #ifndef DEFAULT_CHANNEL
@@ -209,7 +211,6 @@ int main(int argc, char* argv[]) {
 
         case 'a':
           custCommand = CPC_COMMAND_GET_CUST_VERSION;
-          debug_print("CPC_COMMAND_GET_CUST_VERSION\r\n");
         break;
 
         case 'b':
@@ -282,6 +283,10 @@ int main(int argc, char* argv[]) {
               printf("Invalid argument for antdiv command: %d\r\n", antdiv_gpio_val);
           }
           break;
+
+        case 'y':
+          custCommand = CPC_COMMAND_ANTDIV_CTRL_GET;
+          break;
  
         default:
         break;
@@ -305,6 +310,7 @@ int main(int argc, char* argv[]) {
       case CPC_COMMAND_ANTDIV_CTRL_HIGH:
       case CPC_COMMAND_ANTDIV_CTRL_PWM:
       case CPC_COMMAND_ANTDIV_CTRL_DEFAULT:
+      case CPC_COMMAND_ANTDIV_CTRL_GET:
         /* For these, just send command and print result and exit*/
         debug_print("sending command 0x%x with no argument\r\n", custCommand);
         sendCmd(cpc_tx_buf,1);

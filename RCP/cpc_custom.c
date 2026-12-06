@@ -84,6 +84,15 @@ void antdiv_pwm_config(void);
 void antdiv_restore(void);
 void antdiv_gpio_config(void);
 
+typedef enum {
+  ANTDIV_CTRL_LOW,
+  ANTDIV_CTRL_HIGH,
+  ANTDIV_CTRL_PWM,
+  ANTDIV_CTRL_DEFAULT
+} antdiv_ctrl_state_t;
+
+static antdiv_ctrl_state_t antdiv_ctrl_state = ANTDIV_CTRL_DEFAULT;
+
 // Context for SE command(s)
 sl_se_command_context_t cmd_ctx;
 
@@ -271,6 +280,7 @@ static void process_command(uint8_t *commandData, uint16_t size){
       tx_ptr = MALLOC(sizeof(uint16_t));
       memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
       transmit_len = sizeof(uint16_t);
+      antdiv_ctrl_state = ANTDIV_CTRL_HIGH;
       break;
 
     case CPC_COMMAND_ANTDIV_CTRL_LOW:
@@ -282,6 +292,7 @@ static void process_command(uint8_t *commandData, uint16_t size){
       tx_ptr = MALLOC(sizeof(uint16_t));
       memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
       transmit_len = sizeof(uint16_t);
+      antdiv_ctrl_state = ANTDIV_CTRL_LOW;
       break;
 
     case CPC_COMMAND_ANTDIV_CTRL_PWM:
@@ -292,6 +303,7 @@ static void process_command(uint8_t *commandData, uint16_t size){
       tx_ptr = MALLOC(sizeof(uint16_t));
       memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
       transmit_len = sizeof(uint16_t);
+      antdiv_ctrl_state = ANTDIV_CTRL_PWM;
       break;
 
     case CPC_COMMAND_ANTDIV_CTRL_DEFAULT:
@@ -302,6 +314,14 @@ static void process_command(uint8_t *commandData, uint16_t size){
       tx_ptr = MALLOC(sizeof(uint16_t));
       memcpy(tx_ptr, &slstatus, sizeof(uint16_t)); //copy lower two bytes of slstatus
       transmit_len = sizeof(uint16_t);
+      antdiv_ctrl_state = ANTDIV_CTRL_DEFAULT;
+      break;
+
+    case CPC_COMMAND_ANTDIV_CTRL_GET:
+      // Read antdiv_ctrl_state
+      tx_ptr = MALLOC(sizeof(antdiv_ctrl_state));
+      memcpy(tx_ptr, &antdiv_ctrl_state, sizeof(antdiv_ctrl_state)); //copy lower two bytes of slstatus
+      transmit_len = sizeof(antdiv_ctrl_state);
       break;
 
     default:
